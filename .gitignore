@@ -1,0 +1,6 @@
+/.artifacts/
+/.toolchain/
+/build/
+/.venv/
+.kata.local.toml
+__pycache__/

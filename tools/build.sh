@@ -1,0 +1,114 @@
+#!/bin/sh
+# SPDX-License-Identifier: MPL-2.0
+# Copyright (C) 2026 Drew Robinson
+# Build the images (images/*/apko.yaml) with apko from the Wolfi packages each apko.lock.json pins, into
+# build/VARIANT.tar, with each image's SBOM in build/VARIANT-sbom/. The same lock always makes the same image, byte for
+# byte: apko dates an image by its newest package, and --vcs=false keeps the commit out of it. So each build is checked
+# against what images.lock says is published, and that against the registry. Each build also rewrites
+# images/VARIANT/PACKAGES.md: every package, its licence and the exact source it was built from.
+#   tools/build.sh [VARIANT ...]                      build, and check each is the published image
+#   tools/build.sh --update [VARIANT ...]             first re-resolve each lock to Wolfi's newest packages
+#   tools/build.sh [--update] --publish [VARIANT ...] push each (docker login to the registry first) as :VARIANT and
+#                                                     :VARIANT-YYYYMMDD (its date), and record it in images.lock
+# With no VARIANT, every folder in images/.
+set -eu
+cd "$(dirname "$0")/.."
+REPO=ghcr.io/ocean/fm1-firmware-build-image
+APKO=.toolchain/bin/apko
+UPDATE=0 PUBLISH=0 VARIANTS=
+for a in "$@"; do
+    case "$a" in
+        --update) UPDATE=1 ;;
+        --publish) PUBLISH=1 ;;
+        -*) echo "usage: tools/build.sh [--update] [--publish] [VARIANT ...]"; exit 2 ;;
+        *) [ -f "images/$a/apko.yaml" ] || { echo "build: no images/$a/apko.yaml"; exit 2; }; VARIANTS="$VARIANTS $a" ;;
+    esac
+done
+[ -n "$VARIANTS" ] || VARIANTS=$(cd images && for d in */; do printf ' %s' "${d%/}"; done)
+[ -x $APKO ] || { echo "build: no apko (tools/setup.sh)"; exit 1; }
+unset SOURCE_DATE_EPOCH                             # (a set one would date the image by it, not by its packages)
+mkdir -p build
+fail=0
+
+packages() { python3 -I -c 'import json, sys
+for p in json.load(open(sys.argv[1]))["contents"]["packages"]: print("    " + p["name"], p["version"])' "$1"; }
+
+# A tar's index: "MANIFEST DATE" (the linux/amd64 manifest's digest, the image's date YYYYMMDD).
+tar_info() { tar -xOf "$1" index.json | python3 -I -c 'import json, sys
+i = json.load(sys.stdin)
+print(i["manifests"][0]["digest"], i["annotations"]["org.opencontainers.image.created"][:10].replace("-", ""))'; }
+
+# images.lock's line for VARIANT: "DATE INDEX MANIFEST", or nothing.
+recorded() { awk -v v="$1" '$1 == v { print $2, $3, $4 }' images.lock 2>/dev/null; }
+
+record() {                                          # VARIANT DATE INDEX MANIFEST
+    python3 -I - "$@" <<'PY'
+import sys
+from pathlib import Path
+v, date, index, manifest = sys.argv[1:]
+p = Path("images.lock")
+head = ("# SPDX-License-Identifier: MPL-2.0\n"
+        "# The published images: tools/build.sh --publish writes a line for each; tools/build.sh checks every build\n"
+        "# against its line, and the line against the registry. Pull by the index digest.\n"
+        "# variant      date      index digest                                                             linux/amd64 manifest digest\n")
+lines = [l for l in (p.read_text().splitlines() if p.exists() else []) if l and not l.startswith("#")]
+lines = [l for l in lines if l.split()[0] != v] + [f"{v:<14}{date}  {index}  {manifest}"]
+p.write_text(head + "\n".join(sorted(lines)) + "\n")
+PY
+}
+
+for v in $VARIANTS; do
+    cfg=images/$v/apko.yaml lock=images/$v/apko.lock.json
+    if [ $UPDATE = 1 ]; then
+        old=$( [ -f "$lock" ] && packages "$lock" || true)
+        $APKO lock "$cfg" --output "$lock" >/dev/null 2>&1 || { echo "build: $v: FAILED, apko lock"; exit 1; }
+        now=$(packages "$lock")
+        if [ "$old" = "$now" ]; then
+            echo "build: $v: Wolfi has no newer packages"
+        else
+            echo "build: $v: newer packages:"
+            echo "$now" | grep -vxF "$old" || true
+        fi
+    fi
+    rm -rf "build/$v-sbom" && mkdir -p "build/$v-sbom"
+    $APKO build --vcs=false --lockfile "$lock" --sbom-path "build/$v-sbom" "$cfg" "fm1-firmware-build-image:$v" \
+        "build/$v.tar" > "build/$v.log" 2>&1 || { echo "build: $v: FAILED, apko build (build/$v.log)"; exit 1; }
+    set -- $(tar_info "build/$v.tar")
+    built=$1 date=$2
+    python3 -I tools/packages.py "$v" || { echo "build: $v: FAILED, the package list (tools/packages.py)"; exit 1; }
+
+    if [ $PUBLISH = 1 ]; then
+        # A dated tag already there must already be this image: a dated tag never moves.
+        if dated=$(python3 -I tools/registry.py "$REPO" "$v-$date" 2>/dev/null); then
+            [ "${dated#* }" = "$built" ] || { echo "build: $v: FAILED, $REPO:$v-$date is already another image"; exit 1; }
+        fi
+        ref=$($APKO publish --vcs=false --lockfile "$lock" --sbom=false "$cfg" "$REPO:$v" "$REPO:$v-$date" \
+            2>>"build/$v.log" | tail -1)
+        index=${ref##*@}
+        case "$index" in sha256:????????????????????????????????????????????????????????????????) ;;
+            *) echo "build: $v: FAILED, apko publish printed no digest (build/$v.log)"; exit 1 ;; esac
+        record "$v" "$date" "$index" "$built"
+        echo "build: $v: published $REPO@$index (:$v, :$v-$date)"
+    fi
+
+    set -- $(recorded "$v")
+    if [ $# = 0 ]; then
+        echo "build: $v: $built ($date), not published yet"
+        continue
+    fi
+    rdate=$1 rindex=$2 rmanifest=$3
+    # The registry's image at the recorded index digest must be the recorded manifest.
+    if ! reg=$(python3 -I tools/registry.py "$REPO" "$rindex"); then
+        echo "build: $v: FAILED, couldn't read $REPO@$rindex"; fail=1; continue
+    fi
+    [ "${reg#* }" = "$rmanifest" ] ||
+        { echo "build: $v: FAILED, the registry's $rindex is ${reg#* }, images.lock says $rmanifest"; fail=1; continue; }
+    if [ "$built" = "$rmanifest" ]; then
+        echo "build: $v: build/$v.tar is the published image, byte for byte ($REPO@$rindex, $rdate)"
+    elif [ $UPDATE = 1 ]; then
+        echo "build: $v: the newer packages make a new image ($built, $date): --publish takes it"
+    else
+        echo "build: $v: FAILED, this build ($built) isn't the published image ($rmanifest)"; fail=1
+    fi
+done
+exit $fail

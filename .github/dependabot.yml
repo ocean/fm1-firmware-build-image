@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: MPL-2.0
+# Version updates for the pinned actions and the audit tools (uv.lock), each held back two weeks after release
+# (cooldown), the same as uv's exclude-newer. apko and osv-scanner (tools/toolchain.lock) and Wolfi's packages
+# (images/*/apko.lock.json, rebuilt every five days) are updated by hand and by the rebuild workflow.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
+    groups:
+      actions:
+        patterns: ["*"]
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14

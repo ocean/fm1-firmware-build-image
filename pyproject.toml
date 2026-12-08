@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: MPL-2.0
+# Python here is only for checks: zizmor lints the GitHub workflows (uv run --frozen --only-group audit zizmor
+# .github/workflows). The tools themselves (tools/*.py) use the standard library only. Every package is pinned by hash
+# in uv.lock, and nothing newer than two weeks is resolved (exclude-newer).
+[project]
+name = "fm1-firmware-build-image"
+version = "0"
+requires-python = "==3.14.*"
+
+[dependency-groups]
+audit = [
+    "zizmor==1.33.1",
+]
+
+[tool.uv]
+package = false
+exclude-newer = "14 days"

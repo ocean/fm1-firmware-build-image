@@ -1,0 +1,56 @@
+# SPDX-License-Identifier: MPL-2.0
+# On every push and pull request, and weekly so a vulnerability published since still turns up:
+#   tools/build.sh: each image rebuilt from its lock, and checked byte for byte against the published one
+#     (images.lock, then the registry); its package list (PACKAGES.md) must be the one committed;
+#   tools/scan.sh: each image scanned with osv-scanner, its accepted list applied (an expired entry fails);
+#   zizmor over these workflows: pinning, permissions, injection, impostor commits.
+name: check
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "29 4 * * 1"
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Reproduce, scan, audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # Every action pinned to a commit (a tag can be moved), its version in the comment.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d   # v10.4.0
+
+      - name: apko and osv-scanner (checked against tools/toolchain.lock)
+        run: tools/setup.sh
+
+      - name: Each image rebuilt, and the published one byte for byte
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: tools/build.sh
+
+      - name: The package lists and locks committed are this build's
+        run: git diff --exit-code images/ recipes.json
+
+      - name: Known vulnerabilities
+        run: tools/scan.sh
+
+      - name: Workflow audit (zizmor)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: uv run --frozen --only-group audit zizmor --format github .github/workflows

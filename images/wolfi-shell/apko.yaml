@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: MPL-2.0
+# Copyright (C) 2026 Drew Robinson
+# The image with a shell: the same libraries plus Wolfi's busybox (sh, sleep, date, stat, touch and the rest), for
+# builds that keep one container running and exec each tool in it, as fm1-base's does (its keep-alive is a shell
+# loop). Still no package manager.
+# Built by tools/build.sh with apko from the packages apko.lock.json pins by checksum, published as
+# ghcr.io/ocean/fm1-firmware-build-image:wolfi-shell.
+contents:
+  keyring:
+    - keys/wolfi-signing.rsa.pub
+  repositories:
+    - https://packages.wolfi.dev/os
+  packages:
+    - wolfi-baselayout
+    - glibc
+    - ld-linux
+    - libgcc
+    - libstdc++
+    - busybox
+
+accounts:
+  groups:
+    - groupname: nonroot
+      gid: 65532
+  users:
+    - username: nonroot
+      uid: 65532
+      gid: 65532
+  run-as: 65532
+
+archs:
+  - x86_64
+
+annotations:
+  org.opencontainers.image.title: fm1-firmware-build-image:wolfi-shell
+  org.opencontainers.image.description: "glibc, libstdc++, libgcc_s and busybox from Wolfi, to run JieLi's x86-64 Linux toolchain for FM-1 firmware in a long-lived container: no package manager"
+  org.opencontainers.image.source: https://github.com/ocean/fm1-firmware-build-image
+  org.opencontainers.image.url: https://github.com/ocean/fm1-firmware-build-image

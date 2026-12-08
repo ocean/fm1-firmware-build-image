@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MPL-2.0
+# Known vulnerabilities accepted in this image for a while, for tools/scan.sh (osv-scanner --config). A finding goes
+# here only when Wolfi has no fix yet and the JieLi toolchain can't reach it, as:
+#   [[IgnoredVulns]]
+#   id = "CGA-..."                   (Chainguard's advisory; it names the CVE, often under two ids)
+#   ignoreUntil = YYYY-MM-DD         (at most eight weeks on: the scan fails again after it, so each is re-checked)
+#   reason = "the package and what the flaw is; why the compiler never reaches it; offline, unprivileged container"
+# The rebuild every five days removes an entry once the image no longer has it (tools/scan.sh --prune).

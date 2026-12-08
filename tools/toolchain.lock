@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: MPL-2.0
+# Every tool the image build fetches, pinned. tools/setup.sh reads this file and refuses anything whose SHA-256
+# differs. A new version is taken only once it has been out two weeks (sooner only for a security release), after
+# checking its publisher's signature, and after scanning it (SECURITY.md, "Updating a pin").
+#
+# name         platform      version  sha256                                                            url
+# apko: builds the images from Wolfi's packages. Each archive's sigstore signature checked with cosign verify-blob:
+# signed by chainguard-dev/apko's .github/workflows/release.yaml@refs/heads/main.
+apko           darwin-arm64  1.5.3    68363e2f5a6491e481046a2ddf657392f2e37924e58171b00918f13b422438af  https://github.com/chainguard-dev/apko/releases/download/v1.5.3/apko_1.5.3_darwin_arm64.tar.gz
+apko           linux-x64     1.5.3    71fada2eaa9a0a05b427b4a54138b706b0c608dc7555370d04a6b2d1b774d10f  https://github.com/chainguard-dev/apko/releases/download/v1.5.3/apko_1.5.3_linux_amd64.tar.gz
+# osv-scanner: scans the images. Hashes from the release's osv-scanner_SHA256SUMS; its SLSA provenance
+# (multiple.intoto.jsonl) checked with cosign verify-blob-attestation: signed by slsa-github-generator for google/osv-scanner.
+osv-scanner    darwin-arm64  2.7.1    b22c02877a811c8f78956e8643efa554932b7378f590d13f8e97d4e9448a29f3  https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_darwin_arm64
+osv-scanner    linux-x64     2.7.1    fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8  https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64
+# Wolfi's package signing key (keys/wolfi-signing.rsa.pub), the same as wolfi-dev/os's copy.
+wolfi-key      any           -        f0031424cf46f7db780ce63a45f0fd6aa6f85f601e6bb3b7a91fe3d4d5b7d2cc  https://packages.wolfi.dev/os/wolfi-signing.rsa.pub

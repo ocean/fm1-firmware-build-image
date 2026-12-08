@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: MPL-2.0
+# Copyright (C) 2026 Drew Robinson
+# The image without a shell: glibc, libstdc++ and libgcc_s from Wolfi, the libraries JieLi's x86-64 Linux toolchain
+# loads, and nothing else: no shell, no package manager. For builds that start a container for each tool (docker run
+# --entrypoint /opt/jieli/...), as ESTAMPIE's does.
+# Built by tools/build.sh with apko from the packages apko.lock.json pins by checksum, published as
+# ghcr.io/ocean/fm1-firmware-build-image:wolfi.
+contents:
+  keyring:
+    - keys/wolfi-signing.rsa.pub
+  repositories:
+    - https://packages.wolfi.dev/os
+  packages:
+    - wolfi-baselayout
+    - glibc
+    - ld-linux
+    - libgcc
+    - libstdc++
+
+accounts:
+  groups:
+    - groupname: nonroot
+      gid: 65532
+  users:
+    - username: nonroot
+      uid: 65532
+      gid: 65532
+  run-as: 65532
+
+archs:
+  - x86_64
+
+annotations:
+  org.opencontainers.image.title: fm1-firmware-build-image:wolfi
+  org.opencontainers.image.description: "glibc, libstdc++ and libgcc_s from Wolfi, to run JieLi's x86-64 Linux toolchain for FM-1 firmware: no shell, no package manager"
+  org.opencontainers.image.source: https://github.com/ocean/fm1-firmware-build-image
+  org.opencontainers.image.url: https://github.com/ocean/fm1-firmware-build-image
