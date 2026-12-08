@@ -13,6 +13,10 @@
 # With no VARIANT, every folder in images/.
 set -eu
 cd "$(dirname "$0")/.."
+# Python through uv only: the interpreter pyproject.toml pins (uv.lock), isolated; tools/*.py use only the standard
+# library, so nothing is installed for them.
+command -v uv >/dev/null 2>&1 || { echo "build: needs uv (https://docs.astral.sh/uv/)"; exit 1; }
+PY="uv run --frozen --quiet python -I"
 REPO=ghcr.io/ocean/fm1-firmware-build-image
 APKO=.toolchain/bin/apko
 UPDATE=0 PUBLISH=0 VARIANTS=
@@ -30,11 +34,11 @@ unset SOURCE_DATE_EPOCH                             # (a set one would date the 
 mkdir -p build
 fail=0
 
-packages() { python3 -I -c 'import json, sys
+packages() { $PY -c 'import json, sys
 for p in json.load(open(sys.argv[1]))["contents"]["packages"]: print("    " + p["name"], p["version"])' "$1"; }
 
 # A tar's index: "MANIFEST DATE" (the linux/amd64 manifest's digest, the image's date YYYYMMDD).
-tar_info() { tar -xOf "$1" index.json | python3 -I -c 'import json, sys
+tar_info() { tar -xOf "$1" index.json | $PY -c 'import json, sys
 i = json.load(sys.stdin)
 print(i["manifests"][0]["digest"], i["annotations"]["org.opencontainers.image.created"][:10].replace("-", ""))'; }
 
@@ -42,7 +46,7 @@ print(i["manifests"][0]["digest"], i["annotations"]["org.opencontainers.image.cr
 recorded() { awk -v v="$1" '$1 == v { print $2, $3, $4 }' images.lock 2>/dev/null; }
 
 record() {                                          # VARIANT DATE INDEX MANIFEST
-    python3 -I - "$@" <<'PY'
+    $PY - "$@" <<'PY'
 import sys
 from pathlib import Path
 v, date, index, manifest = sys.argv[1:]
@@ -75,11 +79,11 @@ for v in $VARIANTS; do
         "build/$v.tar" > "build/$v.log" 2>&1 || { echo "build: $v: FAILED, apko build (build/$v.log)"; exit 1; }
     set -- $(tar_info "build/$v.tar")
     built=$1 date=$2
-    python3 -I tools/packages.py "$v" || { echo "build: $v: FAILED, the package list (tools/packages.py)"; exit 1; }
+    $PY tools/packages.py "$v" || { echo "build: $v: FAILED, the package list (tools/packages.py)"; exit 1; }
 
     if [ $PUBLISH = 1 ]; then
         # A dated tag already there must already be this image: a dated tag never moves.
-        if dated=$(python3 -I tools/registry.py "$REPO" "$v-$date" 2>/dev/null); then
+        if dated=$($PY tools/registry.py "$REPO" "$v-$date" 2>/dev/null); then
             [ "${dated#* }" = "$built" ] || { echo "build: $v: FAILED, $REPO:$v-$date is already another image"; exit 1; }
         fi
         ref=$($APKO publish --vcs=false --lockfile "$lock" --sbom=false "$cfg" "$REPO:$v" "$REPO:$v-$date" \
@@ -98,7 +102,7 @@ for v in $VARIANTS; do
     fi
     rdate=$1 rindex=$2 rmanifest=$3
     # The registry's image at the recorded index digest must be the recorded manifest.
-    if ! reg=$(python3 -I tools/registry.py "$REPO" "$rindex"); then
+    if ! reg=$($PY tools/registry.py "$REPO" "$rindex"); then
         echo "build: $v: FAILED, couldn't read $REPO@$rindex"; fail=1; continue
     fi
     [ "${reg#* }" = "$rmanifest" ] ||

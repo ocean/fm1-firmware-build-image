@@ -6,7 +6,7 @@ whose package version and epoch match the package's, which carries Wolfi's patch
 recipe fetches, with the checksum or commit it pins. With these anyone, us included, can fetch or rebuild the
 corresponding source of each package, which README.md's written offer relies on. tools/build.sh runs this on every
 build; the record is committed with each published image.
-  python3 -I tools/packages.py VARIANT
+  uv run --frozen python -I tools/packages.py VARIANT
 Reads the GitHub API (one call per new package version, GH_TOKEN if set) and raw.githubusercontent.com; each answer
 is kept in recipes.json (committed), so a package version always maps to the same recipe commit."""
 import io

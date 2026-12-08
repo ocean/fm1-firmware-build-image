@@ -8,6 +8,10 @@
 #   tools/scan.sh [--prune] [VARIANT ...]          (default: every folder in images/)
 set -u
 cd "$(dirname "$0")/.."
+# Python through uv only: the interpreter pyproject.toml pins (uv.lock), isolated; tools/*.py use only the standard
+# library, so nothing is installed for them.
+command -v uv >/dev/null 2>&1 || { echo "scan: needs uv (https://docs.astral.sh/uv/)"; exit 1; }
+PY="uv run --frozen --quiet python -I"
 OSV=.toolchain/bin/osv-scanner
 [ -x $OSV ] || { echo "scan: no osv-scanner (tools/setup.sh)"; exit 1; }
 PRUNE=0 VARIANTS=
@@ -29,7 +33,7 @@ for v in $VARIANTS; do
     "$OSV" scan image --archive "$tar" --config "$accepted" --format json --all-packages > "build/osv/$v.json" \
         2> "build/osv/$v.log"
     "$OSV" scan image --archive "$tar" --format json --all-packages > "build/osv/$v-all.json" 2>> "build/osv/$v.log"
-    python3 -I - "$v" "build/osv/$v.json" "build/osv/$v-all.json" "$accepted" "$PRUNE" <<'PY' || fail=1
+    $PY - "$v" "build/osv/$v.json" "build/osv/$v-all.json" "$accepted" "$PRUNE" <<'PY' || fail=1
 import json, re, sys
 v, report, report_all, accepted_file, prune = sys.argv[1:]
 def load(path):

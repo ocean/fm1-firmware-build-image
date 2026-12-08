@@ -12,12 +12,13 @@ The maintainer is Drew Robinson (GitHub `ocean`). He is friendly and kind to peo
 - **Spelling.** Australian/British English everywhere ("colour", "licence", "initialise").
 - **Comments.** Plain English, why rather than what. A one-line comment ends with a full stop. Blank lines carry no
   indentation.
-- **Git.** `git --no-pager ...`. Commits are authored as drew.robinson@gmail.com (set in this repo's config). Commit
-  messages explain the change in prose.
+- **Git.** `git --no-pager ...`. Commits are authored with the name and email set in this repository's own git config.
+  Commit messages explain the change in prose.
 - **Scratch work** goes in `.artifacts/` (git-ignored): `.artifacts/tmp/`, `.artifacts/scripts/`.
 - **Before every commit:** `tools/setup.sh`, `tools/build.sh` (every image must still be the published one, byte for
   byte), `tools/scan.sh`, and `uv run --frozen --only-group audit zizmor .github/workflows`.
-- **Python** through uv only (`pyproject.toml` + hash-pinned `uv.lock`), never pip.
+- **Python** through uv only, never pip or a bare `python3`: `uv run --frozen python -I tools/...` (the scripts do this
+  themselves), with the interpreter `pyproject.toml` pins and the packages hash-pinned in `uv.lock`.
 - **Anything new that runs** (a tool, a package, an action) is pinned by content, its publisher's signature checked
   where there is one, scanned, and at least two weeks old unless it is a security release. See SECURITY.md.
 - **Accepting a vulnerability finding** (an entry in `images/*/accepted.toml`) needs Drew's explicit OK.

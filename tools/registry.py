@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 # Copyright (C) 2026 Drew Robinson
 """Read an image from a public OCI registry anonymously, with Python's standard library only (no Docker).
-  python3 -I tools/registry.py REPO REF        prints the index digest and its linux/amd64 manifest digest
+  uv run --frozen python -I tools/registry.py REPO REF        prints the index digest and its linux/amd64 manifest digest
 REPO is e.g. ghcr.io/ocean/fm1-firmware-build-image; REF a tag or sha256:... digest. Exits 1 when the image isn't
 there or not public, 2 on any other failure."""
 import hashlib

@@ -42,6 +42,9 @@ jobs:
         with:
           persist-credentials: false
 
+      # uv: every Python step runs through it (the interpreter pyproject.toml pins).
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d   # v10.4.0
+
       - name: apko and osv-scanner (checked against tools/toolchain.lock)
         run: tools/setup.sh
 
