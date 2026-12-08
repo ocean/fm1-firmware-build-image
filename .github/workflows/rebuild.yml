@@ -63,16 +63,19 @@ jobs:
         if: steps.update.outputs.changed == '1'
         run: tools/scan.sh --prune | tee "$RUNNER_TEMP/scan.txt"
 
-      - name: Publish
-        id: publish
+      # One login for publishing, signing and the attestations (pushed beside each image); the last step logs out.
+      - name: Registry login
         if: steps.update.outputs.changed == '1'
         env:
           GH_TOKEN: ${{ github.token }}
           ACTOR: ${{ github.actor }}
+        run: echo "$GH_TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+
+      - name: Publish
+        id: publish
+        if: steps.update.outputs.changed == '1'
         run: |
-          echo "$GH_TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
           tools/build.sh --publish | tee "$RUNNER_TEMP/publish.txt"
-          docker logout ghcr.io
           for v in wolfi wolfi-shell; do
             echo "$v=$(awk -v v="$v" '$1 == v { print $3 }' images.lock)" >> "$GITHUB_OUTPUT"
           done
@@ -83,16 +86,12 @@ jobs:
       - name: Sign (cosign, keyless)
         if: steps.update.outputs.changed == '1'
         env:
-          GH_TOKEN: ${{ github.token }}
-          ACTOR: ${{ github.actor }}
           WOLFI: ${{ steps.publish.outputs.wolfi }}
           WOLFI_SHELL: ${{ steps.publish.outputs.wolfi-shell }}
         run: |
-          echo "$GH_TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
           for d in "$WOLFI" "$WOLFI_SHELL"; do
             cosign sign --yes "ghcr.io/ocean/fm1-firmware-build-image@$d"
           done
-          docker logout ghcr.io
 
       - name: Provenance, :wolfi
         if: steps.update.outputs.changed == '1'
@@ -152,3 +151,7 @@ jobs:
           git commit -q -F "$RUNNER_TEMP/message.txt"
           AUTH=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
           git -c http.extraheader="AUTHORIZATION: basic $AUTH" push origin HEAD:main
+
+      - name: Registry logout
+        if: always()
+        run: docker logout ghcr.io
