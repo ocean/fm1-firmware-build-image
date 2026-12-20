@@ -81,60 +81,60 @@
       },
       {
         "name": "glibc-2.44-locale-posix",
-        "url": "https://packages.wolfi.dev/os/x86_64/glibc-2.44-locale-posix-2.44-r32.apk",
-        "version": "2.44-r32",
+        "url": "https://packages.wolfi.dev/os/x86_64/glibc-2.44-locale-posix-2.44-r38.apk",
+        "version": "2.44-r38",
         "architecture": "x86_64",
         "signature": {
           "range": "",
           "checksum": ""
         },
         "control": {
-          "range": "bytes=0-35256",
-          "checksum": "sha1-UmV0jyUF98dQy41NWxziV4kdjHM="
+          "range": "bytes=0-36154",
+          "checksum": "sha1-DwDN9G8IvoyPE87kgRQUOeK9B8k="
         },
         "data": {
-          "range": "bytes=35257-112012",
-          "checksum": "sha256-T08CxdHbAocVR4t4wS3aYQqjKWObYsxPnyhn8ZFHxew="
+          "range": "bytes=36155-112692",
+          "checksum": "sha256-ftFUquUUtW0A1oH6KXDBfudbAuU/kBxJ6eAmTi/1tKo="
         },
-        "checksum": "Q1UmV0jyUF98dQy41NWxziV4kdjHM="
+        "checksum": "Q1DwDN9G8IvoyPE87kgRQUOeK9B8k="
       },
       {
         "name": "glibc-2.44",
-        "url": "https://packages.wolfi.dev/os/x86_64/glibc-2.44-2.44-r32.apk",
-        "version": "2.44-r32",
+        "url": "https://packages.wolfi.dev/os/x86_64/glibc-2.44-2.44-r38.apk",
+        "version": "2.44-r38",
         "architecture": "x86_64",
         "signature": {
           "range": "",
           "checksum": ""
         },
         "control": {
-          "range": "bytes=0-35491",
-          "checksum": "sha1-BXJo0T0t1fVL3k1xfiHbKhBTcm4="
+          "range": "bytes=0-36404",
+          "checksum": "sha1-gaASE+pxPFLYin/D1l/hxcteDZ0="
         },
         "data": {
-          "range": "bytes=35492-3182947",
-          "checksum": "sha256-I/V+Vwi4Z47OpP2pSLCNlG73dtTsZ4CyI5IUgR29wdA="
+          "range": "bytes=36405-3179170",
+          "checksum": "sha256-uO9VbDwYEGLA9uz7qwYl/SuvIbHIoAyHaRhmyz3XgFM="
         },
-        "checksum": "Q1BXJo0T0t1fVL3k1xfiHbKhBTcm4="
+        "checksum": "Q1gaASE+pxPFLYin/D1l/hxcteDZ0="
       },
       {
         "name": "ld-linux-2.44",
-        "url": "https://packages.wolfi.dev/os/x86_64/ld-linux-2.44-2.44-r32.apk",
-        "version": "2.44-r32",
+        "url": "https://packages.wolfi.dev/os/x86_64/ld-linux-2.44-2.44-r38.apk",
+        "version": "2.44-r38",
         "architecture": "x86_64",
         "signature": {
           "range": "",
           "checksum": ""
         },
         "control": {
-          "range": "bytes=0-35315",
-          "checksum": "sha1-I0XVpPZkgLFBfF8JJBYKJ2eWiq8="
+          "range": "bytes=0-36212",
+          "checksum": "sha1-gixSvrxQs27qaDIrc5h+pDaKPr4="
         },
         "data": {
-          "range": "bytes=35316-175865",
-          "checksum": "sha256-UxdX15Y9BbQ0Kbhtk/aKpxD8oAXHzUb+GOiAK7Qrjf8="
+          "range": "bytes=36213-176557",
+          "checksum": "sha256-/VTtHSZT5c8g4PkRT812tlsaSOPy3bMQgZhbnjtwKr0="
         },
-        "checksum": "Q1I0XVpPZkgLFBfF8JJBYKJ2eWiq8="
+        "checksum": "Q1gixSvrxQs27qaDIrc5h+pDaKPr4="
       },
       {
         "name": "libxcrypt",
@@ -157,22 +157,22 @@
       },
       {
         "name": "libcrypt1-2.44",
-        "url": "https://packages.wolfi.dev/os/x86_64/libcrypt1-2.44-2.44-r32.apk",
-        "version": "2.44-r32",
+        "url": "https://packages.wolfi.dev/os/x86_64/libcrypt1-2.44-2.44-r38.apk",
+        "version": "2.44-r38",
         "architecture": "x86_64",
         "signature": {
           "range": "",
           "checksum": ""
         },
         "control": {
-          "range": "bytes=0-35312",
-          "checksum": "sha1-et7HiMME1q10JdM0++a5/axeVwI="
+          "range": "bytes=0-36210",
+          "checksum": "sha1-+5s+/nw1Ajkq4aDbekL/p1LWJgo="
         },
         "data": {
-          "range": "bytes=35313-36932",
-          "checksum": "sha256-0ZhALondPSW5wHdtKHfDTfFG0zTBH5ABFOi2EZqa1fo="
+          "range": "bytes=36211-37618",
+          "checksum": "sha256-awysmNZmo8vbduX4WFvJlQcf+Nf6YU/+/o3mTK4wu9I="
         },
-        "checksum": "Q1et7HiMME1q10JdM0++a5/axeVwI="
+        "checksum": "Q1+5s+/nw1Ajkq4aDbekL/p1LWJgo="
       },
       {
         "name": "busybox",

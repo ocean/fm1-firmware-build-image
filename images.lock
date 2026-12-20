@@ -2,5 +2,5 @@
 # The published images: tools/build.sh --publish writes a line for each; tools/build.sh checks every build
 # against its line, and the line against the registry. Pull by the index digest.
 # variant      date      index digest                                                             linux/amd64 manifest digest
-wolfi         20261204  sha256:d889254d6b1989364dcab293853179243725fac8852d201016f3c08075c5bcfe  sha256:b798b9b940b027a47076d97b63c7e0dfbe9fe9a59d3212faa0b13934252c0017
-wolfi-shell   20261204  sha256:0fc18efe220989239c6ce4085d9bc367d31ec19c53e694a00ffd9d8e5bd6c589  sha256:e4eea395249b7ae2141c5b4a05aea2b41a8ca486b9af565c06c0e01f4690b2d9
+wolfi         20261219  sha256:0b3867d8508bb05b4b0fb30259aa7f56a89af8bd90631c79bea1caff7792b3ae  sha256:edd25587f933d9bbec0dfec8f497502f3784cc730d8f1373671f53c83ca6d41e
+wolfi-shell   20261219  sha256:0fb5fa10b5a67d1da30ed7d2f880f0f8354f2733ec089f620c335060e33808b9  sha256:f6d4bf9675423f22833e8f822046ab65f530c4a138d1ff7c59777a548f64b74a
