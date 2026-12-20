@@ -1,8 +1,10 @@
 # AGENTS.md: working on fm1-firmware-build-image
 
-This repository builds the container images that JieLi's x86-64 Linux toolchain runs in, for anyone building M-VAVE
-FM-1 firmware: `ghcr.io/ocean/fm1-firmware-build-image`, `:wolfi` (no shell) and `:wolfi-shell` (busybox). They are
-built with apko from Wolfi's packages, rebuilt every five days, signed and attested. [README.md](README.md) says what
+This repository builds container images for anyone building M-VAVE FM-1 firmware:
+`ghcr.io/ocean/fm1-firmware-build-image`, `:llvm` (Julius Vitkauskas's open pi32v2-llvm toolchain and the AC79 SDK's
+package files), and `:wolfi` (no shell) and `:wolfi-shell` (busybox) for JieLi's x86-64 Linux toolchain to run in.
+They are built with apko from Wolfi's packages (`:llvm` with a layer of its own on top), rebuilt every five days,
+signed and attested. [README.md](README.md) says what
 they are and how to use and check them; [SECURITY.md](SECURITY.md) how they are secured. This file is the map.
 
 The maintainer is Drew Robinson (GitHub `ocean`). He is friendly and kind to people and to agents; be the same.
@@ -16,7 +18,7 @@ The maintainer is Drew Robinson (GitHub `ocean`). He is friendly and kind to peo
   Commit messages explain the change in prose.
 - **Scratch work** goes in `.artifacts/` (git-ignored): `.artifacts/tmp/`, `.artifacts/scripts/`.
 - **Before every commit:** `tools/setup.sh`, `tools/build.sh` (every image must still be the published one, byte for
-  byte), `tools/scan.sh`, and `uv run --frozen --only-group audit zizmor .github/workflows`.
+  byte), `tools/scan.sh`, and `uv run --frozen --group audit zizmor .github/workflows`.
 - **Python** through uv only, never pip or a bare `python3`: `uv run --frozen python -I tools/...` (the scripts do this
   themselves), with the interpreter `pyproject.toml` pins and the packages hash-pinned in `uv.lock`.
 - **Anything new that runs** (a tool, a package, an action) is pinned by content, its publisher's signature checked
@@ -33,15 +35,18 @@ The maintainer is Drew Robinson (GitHub `ocean`). He is friendly and kind to peo
 | `images/VARIANT/apko.lock.json` | Every package, pinned by checksum (`apko lock`). |
 | `images/VARIANT/accepted.toml` | Findings accepted for a while, each with a reason and an expiry. |
 | `images/VARIANT/PACKAGES.md` | Every package in the image, its licence and its exact source (`tools/packages.py`, run by each build). |
+| `images/llvm/layer.toml` | `:llvm`'s own layer: pi32v2-llvm's archives and the SDK files, each pinned by SHA-256 (`tools/layer.py`). |
+| `vendor/ac79-sdk/` | The AC79 SDK's three package files and its licence, as published at the pinned commit. |
 | `recipes.json` | The wolfi-dev/os recipe commit found for each package version, kept so a version always maps to the same one. |
-| `images.lock` | The published images: each one's date, index digest and linux/amd64 manifest digest. |
+| `images.lock` | The published images: each one's date, index digest and linux/amd64 manifest digest (and `:llvm`'s layer.toml's SHA-256). |
 | `keys/wolfi-signing.rsa.pub` | Wolfi's package signing key, pinned in `tools/toolchain.lock`. |
 | `tools/toolchain.lock` | apko and osv-scanner, pinned by SHA-256 for macOS arm64 and Linux x86-64. |
 | `tools/setup.sh` | Fetches and checks them into `.toolchain/bin`. |
 | `tools/build.sh` | Builds each image, checks it against `images.lock` and the registry; `--update`, `--publish`. |
 | `tools/scan.sh` | osv-scanner over each built image; `--prune` drops accepted ids that are gone. |
 | `tools/packages.py` | Writes each PACKAGES.md from the built image's apk database and Wolfi's public recipes. |
-| `tools/registry.py` | Reads the registry anonymously (standard library only). |
+| `tools/layer.py` | Adds `:llvm`'s own layer on top of apko's image, reproducibly, and to its SBOM. |
+| `tools/registry.py` | Reads the registry anonymously, and pushes `:llvm` as built (standard library only). |
 | `tools/verify.sh` | Checks a published image's signature and attestations, as a user would. |
 | `.github/workflows/` | `check.yml` (every push, PR and week) and `rebuild.yml` (every five days: publish, sign, attest). |
 

@@ -35,6 +35,26 @@ fail=0
 for v in $VARIANTS; do
     tar=build/$v.tar accepted=images/$v/accepted.toml
     [ -f "$tar" ] || { echo "scan: $v: FAILED, no $tar (tools/build.sh $v)"; fail=1; continue; }
+    # osv-scanner reads one image per archive: of a multi-architecture image, the linux/amd64 one (every architecture
+    # is built from the same lock, so has the same packages).
+    if [ "$(tar -xOf "$tar" manifest.json | $PY -c 'import json, sys; print(len(json.load(sys.stdin)))')" != 1 ]; then
+        $PY - "$tar" "build/osv/$v-amd64.tar" <<'PY' || { echo "scan: $v: FAILED, its linux/amd64 image"; fail=1; continue; }
+import io, json, sys, tarfile
+src, dst = sys.argv[1:]
+with tarfile.open(src) as t:
+    entry = [e for e in json.load(t.extractfile("manifest.json")) if e["RepoTags"][0].endswith("-amd64")]
+    if len(entry) != 1:
+        sys.exit(f"scan: {src}: no single linux/amd64 image")
+    names = ["manifest.json", entry[0]["Config"], *entry[0]["Layers"]]
+    data = {n: (json.dumps(entry).encode() if n == "manifest.json" else t.extractfile(n).read()) for n in names}
+with tarfile.open(dst, "w") as out:
+    for n in names:
+        info = tarfile.TarInfo(n)
+        info.size = len(data[n])
+        out.addfile(info, io.BytesIO(data[n]))
+PY
+        tar=build/osv/$v-amd64.tar
+    fi
     # Once with the accepted list (what fails), once without it (what the image has, to find ids that can go).
     "$OSV" scan image --archive "$tar" --config "$accepted" --format json --all-packages > "build/osv/$v.json" \
         2> "build/osv/$v.log"

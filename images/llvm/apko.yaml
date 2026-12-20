@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: MPL-2.0
+# Copyright (C) 2026 Drew Robinson
+# The image with the open toolchain: Wolfi's base layout (the nonroot user, /tmp, /etc) and nothing else from Wolfi,
+# with a layer of its own on top (images/llvm/layer.toml, tools/layer.py): Julius Vitkauskas's pi32v2-llvm (clang,
+# ld.lld and LLVM's binary tools for the FM-1's pi32v2 CPU, all static, so no C library is needed) in
+# /opt/pi32v2-llvm, and the three files of JieLi's AC79 SDK a package takes, in /opt/ac79-sdk. For x86-64 and arm64,
+# so an arm64 Mac runs it natively. Published as ghcr.io/ocean/fm1-firmware-build-image:llvm.
+contents:
+  keyring:
+    - keys/wolfi-signing.rsa.pub
+  repositories:
+    - https://packages.wolfi.dev/os
+  packages:
+    - wolfi-baselayout
+
+accounts:
+  groups:
+    - groupname: nonroot
+      gid: 65532
+  users:
+    - username: nonroot
+      uid: 65532
+      gid: 65532
+  run-as: 65532
+
+environment:
+  PATH: /opt/pi32v2-llvm/bin:/usr/sbin:/usr/bin:/sbin:/bin
+  AC79_SDK: /opt/ac79-sdk
+
+archs:
+  - x86_64
+  - aarch64
+
+annotations:
+  org.opencontainers.image.title: fm1-firmware-build-image:llvm
+  org.opencontainers.image.description: "pi32v2-llvm (clang, ld.lld, LLVM's tools for the FM-1's pi32v2 CPU) and the AC79 SDK's three package files, on Wolfi's base layout: no shell, no package manager, no C library"
+  org.opencontainers.image.source: https://github.com/ocean/fm1-firmware-build-image
+  org.opencontainers.image.url: https://github.com/ocean/fm1-firmware-build-image

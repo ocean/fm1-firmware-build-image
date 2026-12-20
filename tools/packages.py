@@ -15,6 +15,7 @@ import os
 import re
 import sys
 import tarfile
+import tomllib
 import urllib.request
 from pathlib import Path
 
@@ -25,10 +26,13 @@ CACHE = Path("recipes.json")                   # (committed: each package versio
 def installed(image_tar):
     """the image's apk database (usr/lib/apk/db/installed), as one dict per package"""
     with tarfile.open(image_tar) as outer:
-        layers = [m for m in outer.getmembers() if m.name.endswith(".tar.gz")]
-        if len(layers) != 1:
-            raise SystemExit(f"packages: {image_tar}: expected one layer, found {len(layers)}")
-        layer = outer.extractfile(layers[0]).read()
+        # Wolfi's packages are apko's layer, the first of the linux/amd64 image (any after it are tools/layer.py's).
+        index = json.loads(outer.extractfile("index.json").read())
+        amd64 = [m["digest"] for m in index["manifests"] if m["platform"]["architecture"] == "amd64"]
+        if len(amd64) != 1:
+            raise SystemExit(f"packages: {image_tar}: expected one linux/amd64 image, found {len(amd64)}")
+        manifest = json.loads(outer.extractfile(amd64[0]).read())
+        layer = outer.extractfile(manifest["layers"][0]["digest"].split(":", 1)[1] + ".tar.gz").read()
     with tarfile.open(fileobj=io.BytesIO(layer), mode="r:gz") as fs:
         db = fs.extractfile("usr/lib/apk/db/installed").read().decode()
     packages = []
@@ -99,6 +103,27 @@ def recipe_for(origin, version, epoch, cache):
     return found
 
 
+def layer_section(v):
+    """PACKAGES.md's lines for what images/VARIANT/layer.toml adds on top of Wolfi's packages, if anything"""
+    spec_path = Path("images", v, "layer.toml")
+    if not spec_path.exists():
+        return []
+    spec = tomllib.loads(spec_path.read_text())
+    out = ["", "## Not from Wolfi", "",
+           f"tools/layer.py adds these on top, each pinned by SHA-256 in images/{v}/layer.toml.", "",
+           "| Name | Version | Licence | Source | In the image |", "| --- | --- | --- | --- | --- |"]
+    for a in spec.get("archive", []):
+        src = f"[{a['repository']} at {a['commit'][:12]}](https://github.com/{a['repository']}/tree/{a['commit']})"
+        out.append(f"| {a['name']} | {a['version']} | {a['licence']} | {src} | /{a['dest']} |")
+    for f in spec.get("files", []):
+        src = f"[{f['repository'].removeprefix('https://')} at {f['commit'][:12]}]({f['repository']}/tree/{f['commit']})"
+        out.append(f"| {f['name']} | {f['version']} | {f['licence']} | {src} | /{f['dest']} |")
+    out += ["", "The archives, by architecture:", ""]
+    for a in spec.get("archive", []):
+        out += [f"- `{pin['url']}` (sha256 `{pin['sha256']}`)" for _, pin in sorted(a["arch"].items())]
+    return out
+
+
 def main():
     if len(sys.argv) != 2:
         sys.exit(__doc__)
@@ -130,6 +155,7 @@ def main():
     for origin, r, srcs in specs:
         out.append(f"- **{origin}** (recipe of {r['date']}):")
         out += [f"  - `{u}` ({'sha256 ' if len(s) == 64 else ''}`{s}`)" for u, s in srcs] or ["  - none fetched"]
+    out += layer_section(v)
     Path("images", v, "PACKAGES.md").write_text("\n".join(out) + "\n")
     if missing:
         print(f"packages: {v}: no public recipe found for {' '.join(missing)} (PACKAGES.md says so)")

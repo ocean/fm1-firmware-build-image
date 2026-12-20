@@ -5,7 +5,8 @@
 #     longer has are removed; a finding the published image has too is no regression and doesn't stop the run (so a
 #     rebuild that fixes some findings is never held back by one Wolfi hasn't fixed yet), but a new one does, before
 #     anything is published.
-# When any package is newer, or an image isn't published yet:
+# When any package is newer, an image's own layer (images/VARIANT/layer.toml) has changed, or an image isn't published
+# yet:
 #   each image published as :VARIANT and :VARIANT-YYYYMMDD (tools/build.sh --publish), and checked back against the
 #     registry;
 #   each signed with cosign, keyless (sigstore, this workflow's GitHub identity, in the transparency log), and given a
@@ -75,6 +76,12 @@ jobs:
             v=$(basename "$d")
             awk -v v="$v" '$1 == v { found = 1 } END { exit !found }' images.lock 2>/dev/null || changed=1
           done
+          # An image with a layer of its own is new too when its layer.toml isn't the one images.lock records.
+          for t in images/*/layer.toml; do
+            [ -f "$t" ] || continue
+            v=$(basename "$(dirname "$t")") h=$(sha256sum "$t" | cut -d' ' -f1)
+            awk -v v="$v" -v h="$h" '$1 == v && $5 == h { found = 1 } END { exit !found }' images.lock || changed=1
+          done
           echo "changed=$changed" >> "$GITHUB_OUTPUT"
 
       - name: Scan against the baseline (a new finding stops the run before anything is published)
@@ -91,9 +98,12 @@ jobs:
       - name: Publish
         id: publish
         if: steps.update.outputs.changed == '1'
+        env:
+          REGISTRY_USER: ${{ github.actor }}          # (tools/registry.py push, for :llvm; apko uses the login above)
+          REGISTRY_TOKEN: ${{ github.token }}
         run: |
           tools/build.sh --publish | tee "$RUNNER_TEMP/publish.txt"
-          for v in wolfi wolfi-shell; do
+          for v in wolfi wolfi-shell llvm; do
             echo "$v=$(awk -v v="$v" '$1 == v { print $3 }' images.lock)" >> "$GITHUB_OUTPUT"
           done
 
@@ -105,8 +115,9 @@ jobs:
         env:
           WOLFI: ${{ steps.publish.outputs.wolfi }}
           WOLFI_SHELL: ${{ steps.publish.outputs.wolfi-shell }}
+          LLVM: ${{ steps.publish.outputs.llvm }}
         run: |
-          for d in "$WOLFI" "$WOLFI_SHELL"; do
+          for d in "$WOLFI" "$WOLFI_SHELL" "$LLVM"; do
             cosign sign --yes "ghcr.io/ocean/fm1-firmware-build-image@$d"
           done
 
@@ -124,6 +135,14 @@ jobs:
         with:
           subject-name: ghcr.io/ocean/fm1-firmware-build-image
           subject-digest: ${{ steps.publish.outputs.wolfi-shell }}
+          push-to-registry: true
+
+      - name: Provenance, :llvm
+        if: steps.update.outputs.changed == '1'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8   # v4.2.2
+        with:
+          subject-name: ghcr.io/ocean/fm1-firmware-build-image
+          subject-digest: ${{ steps.publish.outputs.llvm }}
           push-to-registry: true
 
       - name: SBOM, :wolfi
@@ -144,13 +163,23 @@ jobs:
           sbom-path: build/wolfi-shell-sbom/sbom-x86_64.spdx.json
           push-to-registry: true
 
+      - name: SBOM, :llvm
+        if: steps.update.outputs.changed == '1'
+        uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e   # v4.1.0
+        with:
+          subject-name: ghcr.io/ocean/fm1-firmware-build-image
+          subject-digest: ${{ steps.publish.outputs.llvm }}
+          sbom-path: build/llvm-sbom/sbom-x86_64.spdx.json
+          push-to-registry: true
+
       - name: Check it as a user would (tools/verify.sh)
         if: steps.update.outputs.changed == '1'
         env:
           GH_TOKEN: ${{ github.token }}
           WOLFI: ${{ steps.publish.outputs.wolfi }}
           WOLFI_SHELL: ${{ steps.publish.outputs.wolfi-shell }}
-        run: tools/verify.sh "$WOLFI" "$WOLFI_SHELL"
+          LLVM: ${{ steps.publish.outputs.llvm }}
+        run: tools/verify.sh "$WOLFI" "$WOLFI_SHELL" "$LLVM"
 
       # The new images' record; or, with no new image, package lists that found a recipe since, or accepted ids pruned.
       - name: Record on main
@@ -199,6 +228,23 @@ jobs:
               echo '```'; grep -h "not found in" images/*/PACKAGES.md | cut -d'|' -f2,3; echo '```'
             } >> "$RUNNER_TEMP/issue.md"
           fi
+          # A newer release of a layer's archive (pi32v2-llvm) a week old or more is taken by hand: layer.toml says how.
+          for t in images/*/layer.toml; do
+            [ -f "$t" ] || continue
+            uv run --frozen --quiet python -I - "$t" <<'PY' >> "$RUNNER_TEMP/issue.md" || echo "**Couldn't check $t for newer releases.**" >> "$RUNNER_TEMP/issue.md"
+          import json, subprocess, sys, tomllib
+          from datetime import datetime, timedelta, timezone
+          week_ago = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat()
+          for a in tomllib.load(open(sys.argv[1], "rb")).get("archive", []):
+              out = subprocess.run(["gh", "release", "list", "-R", a["repository"], "--limit", "20", "--exclude-drafts",
+                                    "--exclude-pre-releases", "--json", "tagName,publishedAt"],
+                                   check=True, capture_output=True, text=True).stdout
+              ready = [r for r in json.loads(out) if r["publishedAt"] <= week_ago]
+              if ready and ready[0]["publishedAt"][:10] > a["date"]:
+                  print(f"**A newer {a['name']}: {ready[0]['tagName']}** ({ready[0]['publishedAt'][:10]}; {sys.argv[1]} has "
+                        f"{a['tag']}). Take it by hand, as {sys.argv[1]} says, then check a firmware builds with it.")
+          PY
+          done
           if [ "$OUTCOME" != success ]; then
             echo "**The rebuild failed**; nothing after the failing step ran." >> "$RUNNER_TEMP/issue.md"
           fi

@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: MPL-2.0
+# The :llvm image's own layer, on top of its Wolfi base (apko.yaml), written by tools/layer.py the same way every time.
+# Every input is pinned here by SHA-256; tools/layer.py refuses anything else. A new pi32v2-llvm release is taken by
+# hand, once it is a week old (sooner only for a security fix): check its SHA256SUMS against GitHub's own digest of
+# each asset, update the version, URLs and hashes here, and rebuild. The rebuild workflow says when one is waiting.
+
+# Julius Vitkauskas's pi32v2-llvm: clang, ld.lld and LLVM's binary tools for the pi32v2 CPU of JieLi's AC79 chips,
+# static Linux binaries. Its release assets are not signed; the hashes below were checked against the release's
+# SHA256SUMS and GitHub's own digest of each asset (published by its release workflow, 2026-12-11).
+[[archive]]
+name = "pi32v2-llvm"
+version = "23.1.7-3"
+repository = "jvitkauskas/pi32v2-llvm"
+tag = "pi32v2-23.1.7-3"
+commit = "2041b67f4ce6a29d8f7e3a2b14a218872be1c35e"
+date = "2026-12-11"                  # (the release's: the image is dated by the newer of this and its packages)
+licence = "Apache-2.0 WITH LLVM-exception AND MIT-0"
+dest = "opt/pi32v2-llvm"
+strip = 1
+
+[archive.arch.x86_64]
+url = "https://github.com/jvitkauskas/pi32v2-llvm/releases/download/pi32v2-23.1.7-3/pi32v2-llvm-23.1.7-3-linux-x64.tar.xz"
+sha256 = "5776ba1842f72c91a1a4eb31535cd4c268f76a6835e34727dce36f2c616cd729"
+
+[archive.arch.aarch64]
+url = "https://github.com/jvitkauskas/pi32v2-llvm/releases/download/pi32v2-23.1.7-3/pi32v2-llvm-23.1.7-3-linux-arm64.tar.xz"
+sha256 = "0baa7a711fa312ddc8d7d778cde9b56b783575b3067fa7f0ceb11ebf0ca53661"
+
+# The three files of JieLi's AC79 SDK a firmware package takes, and the SDK's licence: vendor/ac79-sdk/README.md.
+[[files]]
+name = "ac79-sdk"
+version = "AC79NN_SDK_V1.2.1_2023-12-13"
+repository = "https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK"
+commit = "d179b4484759423312073f5fbb232501aa491047"
+licence = "Apache-2.0"
+src = "vendor/ac79-sdk"
+dest = "opt/ac79-sdk"
+sha256 = { "cpu/wl82/tools/uboot.boot" = "4e3b4c220dc96641cb5a723f41e68ce41d5261ae9434bb33fbd7f2c59976ded4", "cpu/wl82/tools/cfg_tool.bin" = "276579954f076886a6a7694f65dc71c034a63a2c204b76749065c0ac7b010d1b", "cpu/wl82/tools/cfg/eq_cfg_hw.bin" = "41167491bffed4651750719c973d2758adeb9021a5670d02d6a53c85ed80ea7d", "LICENSE" = "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4" }

@@ -1,0 +1,3 @@
+# SPDX-License-Identifier: MPL-2.0
+# Known vulnerabilities accepted in the :llvm image for a while, for tools/scan.sh (osv-scanner --config), in the
+# same form as images/wolfi/accepted.toml. None yet.
