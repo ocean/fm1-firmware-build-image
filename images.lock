@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: MPL-2.0
 # The published images: tools/build.sh --publish writes a line for each; tools/build.sh checks every build
-# against its line, and the line against the registry. Pull by the index digest.
-# variant      date      index digest                                                             linux/amd64 manifest digest
+# against its line, and the line against the registry. Pull by the index digest. An image with a layer of its
+# own (images/VARIANT/layer.toml) also records that file's SHA-256: a change to it makes a new image.
+# variant      date      index digest                                                             linux/amd64 manifest digest  [layer.toml]
+llvm          20261211  sha256:589d6f334a03bdf94fdb0e128056bfb058439eb09e9f077979c53fbc1bb39b13  sha256:723dabde213f66d514eae398a3ecd243f6d7b86fbe1e37cf2bb402a51895f170  7aa7fc276f749a2914d02ad4df59220f9fca0bd6b6d7c600f226a340e9992dcf
 wolfi         20261219  sha256:0b3867d8508bb05b4b0fb30259aa7f56a89af8bd90631c79bea1caff7792b3ae  sha256:edd25587f933d9bbec0dfec8f497502f3784cc730d8f1373671f53c83ca6d41e
 wolfi-shell   20261219  sha256:0fb5fa10b5a67d1da30ed7d2f880f0f8354f2733ec089f620c335060e33808b9  sha256:f6d4bf9675423f22833e8f822046ab65f530c4a138d1ff7c59777a548f64b74a
