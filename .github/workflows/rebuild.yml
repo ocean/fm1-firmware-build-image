@@ -1,13 +1,19 @@
 # SPDX-License-Identifier: MPL-2.0
-# Every five days (and by hand): each image's lock re-resolved to Wolfi's newest packages. When any package is newer,
-# or an image isn't published yet:
-#   each image scanned, and accepted findings it no longer has removed; a finding stops the run before anything is
-#     published;
+# Every five days (and by hand):
+#   the published images rebuilt from their locks and scanned: the baseline;
+#   each image's lock re-resolved to Wolfi's newest packages, and scanned against the baseline: accepted findings it no
+#     longer has are removed; a finding the published image has too is no regression and doesn't stop the run (so a
+#     rebuild that fixes some findings is never held back by one Wolfi hasn't fixed yet), but a new one does, before
+#     anything is published.
+# When any package is newer, or an image isn't published yet:
 #   each image published as :VARIANT and :VARIANT-YYYYMMDD (tools/build.sh --publish), and checked back against the
 #     registry;
 #   each signed with cosign, keyless (sigstore, this workflow's GitHub identity, in the transparency log), and given a
 #     SLSA build provenance attestation and an SBOM attestation (apko's SPDX), both pushed to the registry beside it;
 #   the new locks, accepted lists and images.lock committed to main.
+# A package list that gains a recipe the public wolfi-dev/os lacked last time (PACKAGES.md) is committed on its own.
+# Anything that needs a person (findings not accepted, a recipe still missing, a failed run) goes in one issue, "The
+# build image needs a decision", opened or updated; the issue is closed by the first run that has nothing to raise.
 name: rebuild
 
 on:
@@ -29,6 +35,7 @@ jobs:
     if: github.ref == 'refs/heads/main'
     permissions:
       contents: write        # (images.lock, the locks and accepted lists, committed to main)
+      issues: write          # (the issue that asks for a decision)
       packages: write        # (the images pushed to ghcr.io)
       id-token: write        # (sigstore's keyless signing, for cosign and the attestations)
       attestations: write    # (the provenance and SBOM attestations)
@@ -48,6 +55,14 @@ jobs:
       - name: apko and osv-scanner (checked against tools/toolchain.lock)
         run: tools/setup.sh
 
+      - name: The published images, scanned (the baseline)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tools/build.sh
+          tools/scan.sh > "$RUNNER_TEMP/baseline.txt" || true   # (its findings are the baseline, not a failure)
+          mkdir -p build/baseline && cp build/osv/*-all.json build/baseline/
+
       - name: Newer packages?
         id: update
         env:
@@ -55,16 +70,15 @@ jobs:
         run: |
           tools/build.sh --update | tee "$RUNNER_TEMP/update.txt"
           changed=0
-          git diff --quiet images/ || changed=1
+          git diff --quiet images/*/apko.lock.json || changed=1
           for d in images/*/; do
             v=$(basename "$d")
             awk -v v="$v" '$1 == v { found = 1 } END { exit !found }' images.lock 2>/dev/null || changed=1
           done
           echo "changed=$changed" >> "$GITHUB_OUTPUT"
 
-      - name: Scan (a finding stops the run before anything is published)
-        if: steps.update.outputs.changed == '1'
-        run: tools/scan.sh --prune | tee "$RUNNER_TEMP/scan.txt"
+      - name: Scan against the baseline (a new finding stops the run before anything is published)
+        run: tools/scan.sh --prune --baseline build/baseline | tee "$RUNNER_TEMP/scan.txt"
 
       # One login for publishing, signing and the attestations (pushed beside each image); the last step logs out.
       - name: Registry login
@@ -138,22 +152,63 @@ jobs:
           WOLFI_SHELL: ${{ steps.publish.outputs.wolfi-shell }}
         run: tools/verify.sh "$WOLFI" "$WOLFI_SHELL"
 
+      # The new images' record; or, with no new image, package lists that found a recipe since, or accepted ids pruned.
       - name: Record on main
-        if: steps.update.outputs.changed == '1'
         env:
           GH_TOKEN: ${{ github.token }}
+          CHANGED: ${{ steps.update.outputs.changed }}
         run: |
+          if [ "$CHANGED" != 1 ]; then git checkout -q -- images/*/apko.lock.json; fi
+          git add images.lock images/ recipes.json
+          if git diff --cached --quiet; then echo "nothing to record"; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add images.lock images/ recipes.json
           {
-            echo "The images rebuilt from Wolfi's newest packages"
+            if [ "$CHANGED" = 1 ]; then echo "The images rebuilt from Wolfi's newest packages"
+            else echo "The images' package lists and accepted findings brought up to date"; fi
             echo
-            cat "$RUNNER_TEMP/update.txt" "$RUNNER_TEMP/scan.txt" "$RUNNER_TEMP/publish.txt"
+            cat "$RUNNER_TEMP/update.txt" "$RUNNER_TEMP/scan.txt" "$RUNNER_TEMP/publish.txt" 2>/dev/null
           } > "$RUNNER_TEMP/message.txt"
           git commit -q -F "$RUNNER_TEMP/message.txt"
           AUTH=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
           git -c http.extraheader="AUTHORIZATION: basic $AUTH" push origin HEAD:main
+
+      # One issue for anything that needs a person; closed by the first run with nothing to raise.
+      - name: The issue that asks for a decision
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          OUTCOME: ${{ job.status }}
+        run: |
+          TITLE="The build image needs a decision"
+          OPEN=$(gh issue list -R "$REPO" --state open --search "in:title \"$TITLE\"" --json number,title \
+            -q ".[] | select(.title == \"$TITLE\") | .number" | head -1)
+          : > "$RUNNER_TEMP/issue.md"
+          if [ -s build/osv/attention.txt ]; then
+            {
+              echo "**Findings not accepted, which the published image has too.** Wolfi has no fix in the newest"
+              echo "packages. Accept each in images/VARIANT/accepted.toml with a reason and an expiry, or wait for a fix."
+              echo '```'; cat build/osv/attention.txt; echo '```'
+            } >> "$RUNNER_TEMP/issue.md"
+          fi
+          if grep -l "not found in" images/*/PACKAGES.md >/dev/null 2>&1; then
+            {
+              echo "**A recipe not yet in the public wolfi-dev/os** (each rebuild looks again):"
+              echo '```'; grep -h "not found in" images/*/PACKAGES.md | cut -d'|' -f2,3; echo '```'
+            } >> "$RUNNER_TEMP/issue.md"
+          fi
+          if [ "$OUTCOME" != success ]; then
+            echo "**The rebuild failed**; nothing after the failing step ran." >> "$RUNNER_TEMP/issue.md"
+          fi
+          if [ -s "$RUNNER_TEMP/issue.md" ]; then
+            printf '\nFrom the rebuild: %s\n' "$RUN" >> "$RUNNER_TEMP/issue.md"
+            if [ -n "$OPEN" ]; then gh issue edit "$OPEN" -R "$REPO" --body-file "$RUNNER_TEMP/issue.md"
+            else gh issue create -R "$REPO" --title "$TITLE" --body-file "$RUNNER_TEMP/issue.md"; fi
+          elif [ -n "$OPEN" ]; then
+            gh issue close "$OPEN" -R "$REPO" --comment "Nothing left to decide: $RUN"
+          fi
 
       - name: Registry logout
         if: always()

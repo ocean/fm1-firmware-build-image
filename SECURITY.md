@@ -26,8 +26,11 @@ taking fixes quickly is the reason these images exist.
   [images.lock](images.lock), and fails if the registry's image differs from images.lock.
 - **Minimal.** Only the libraries JieLi's binaries load, plus busybox in `:wolfi-shell`. No package manager, no
   toolchain, no network tools. Both run as `nonroot`.
-- **Scanned before publishing.** The rebuild scans each image with osv-scanner and publishes nothing if it finds
-  anything not accepted. The check workflow scans the published images again every week.
+- **Scanned before publishing.** The rebuild scans each new image with osv-scanner against a scan of the published
+  one. It publishes nothing if the new image has a finding that is neither accepted nor already in the published
+  image. A finding the published image has too doesn't hold back an image that fixes others: it goes in an issue,
+  "The build image needs a decision", which the rebuild keeps up to date and closes once nothing is left. The check
+  workflow scans the published images again every week.
 - **Signed and attested.** The rebuild workflow signs each image with cosign (keyless: its GitHub OIDC identity,
   recorded in sigstore's transparency log). It also adds a SLSA build provenance attestation and an SPDX SBOM
   attestation, all stored in the registry beside the image. `tools/verify.sh` checks all three.

@@ -7,6 +7,7 @@ there or not public, 2 on any other failure."""
 import hashlib
 import json
 import sys
+import time
 import urllib.error
 import urllib.request
 
@@ -14,11 +15,27 @@ INDEX = "application/vnd.oci.image.index.v1+json"
 MANIFEST = "application/vnd.oci.image.manifest.v1+json"
 
 
+def fetch(req):
+    """a request's body, tried three times over 7 s when the network or the registry fails for a moment (a 5xx, a
+    429, a reset); a 4xx answers at once, since it won't change"""
+    for wait in (1, 2, 4, None):
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                return r.read()
+        except urllib.error.HTTPError as e:
+            if wait is None or (e.code < 500 and e.code != 429):
+                raise
+        except OSError:
+            if wait is None:
+                raise
+        print(f"registry: {getattr(req, 'full_url', req)}: retrying in {wait} s", file=sys.stderr)
+        time.sleep(wait)
+
+
 def token(host, name):
     """an anonymous pull token (GHCR and Docker Hub both hand one out for public images)"""
     url = f"https://{host}/token?scope=repository:{name}:pull&service={host}"
-    with urllib.request.urlopen(url, timeout=30) as r:
-        return json.load(r)["token"]
+    return json.loads(fetch(url))["token"]
 
 
 def manifest(repo, ref):
@@ -27,8 +44,7 @@ def manifest(repo, ref):
     req = urllib.request.Request(f"https://{host}/v2/{name}/manifests/{ref}",
                                  headers={"Accept": f"{INDEX}, {MANIFEST}",
                                           "Authorization": f"Bearer {token(host, name)}"})
-    with urllib.request.urlopen(req, timeout=30) as r:
-        body = r.read()
+    body = fetch(req)
     digest = "sha256:" + hashlib.sha256(body).hexdigest()
     if ref.startswith("sha256:") and ref != digest:
         raise ValueError(f"the registry sent {digest} for {ref}")
