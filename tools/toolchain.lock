@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MPL-2.0
 # Every tool the image build fetches, pinned. tools/setup.sh reads this file and refuses anything whose SHA-256
-# differs. A new version is taken only once it has been out two weeks (sooner only for a security release), after
+# differs. A new version is taken only once it has been out a week (sooner only for a security release), after
 # checking its publisher's signature, and after scanning it (SECURITY.md, "Updating a pin").
 #
 # name         platform      version  sha256                                                            url

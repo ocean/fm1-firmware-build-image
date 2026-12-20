@@ -20,7 +20,7 @@ The maintainer is Drew Robinson (GitHub `ocean`). He is friendly and kind to peo
 - **Python** through uv only, never pip or a bare `python3`: `uv run --frozen python -I tools/...` (the scripts do this
   themselves), with the interpreter `pyproject.toml` pins and the packages hash-pinned in `uv.lock`.
 - **Anything new that runs** (a tool, a package, an action) is pinned by content, its publisher's signature checked
-  where there is one, scanned, and at least two weeks old unless it is a security release. See SECURITY.md.
+  where there is one, scanned, and at least a week old unless it is a security release. See SECURITY.md.
 - **Accepting a vulnerability finding** (an entry in `images/*/accepted.toml`) needs Drew's explicit OK.
 - **Ask before anything outward-facing**: publishing images by hand, changing the package's settings, contacting
   other people or opening PRs on their repositories. Committing and pushing to `main` is routine.

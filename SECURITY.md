@@ -14,7 +14,7 @@ pinned, checked, scanned and signed, and anyone can rebuild them byte for byte.
 | zizmor | `uv.lock`, by hash | uv |
 | GitHub Actions | the workflows, by commit | zizmor, including impostor commits |
 
-Nothing new is taken until it has been out two weeks (uv's `exclude-newer`, Dependabot's `cooldown`), unless it is a
+Nothing new is taken until it has been out a week (uv's `exclude-newer`, Dependabot's `cooldown`), unless it is a
 security release. Wolfi's packages are the exception, by design: the rebuild takes them within five days, because
 taking fixes quickly is the reason these images exist.
 
