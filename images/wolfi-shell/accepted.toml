@@ -8,26 +8,6 @@
 # The rebuild every five days removes an entry once the image no longer has it (tools/scan.sh --prune).
 
 [[IgnoredVulns]]
-id = "CGA-6m32-3xmq-q2fw"
-ignoreUntil = 2027-02-15
-reason = "glibc CVE-2026-145112 (regcomp / regexec read freed memory and free a block twice when an allocation fails part-way through compiling or matching): no fix in Wolfi yet (advisory of 2026-12-17); reached only by a process out of memory, and JieLi's tools run far inside theirs; offline, unprivileged compile-only container"
-
-[[IgnoredVulns]]
-id = "CGA-xhm5-5mwj-gpg9"
-ignoreUntil = 2027-02-15
-reason = "glibc CVE-2026-145112 (regcomp / regexec read freed memory and free a block twice when an allocation fails part-way through compiling or matching): no fix in Wolfi yet (advisory of 2026-12-17); reached only by a process out of memory, and JieLi's tools run far inside theirs; offline, unprivileged compile-only container"
-
-[[IgnoredVulns]]
-id = "CGA-w692-fvpv-j2jv"
-ignoreUntil = 2027-02-15
-reason = "glibc CVE-2026-146837 (catopen loads a message catalogue from a path in LANG): no fix in Wolfi yet (advisory of 2026-12-17); the container's environment is the build's own, never the sources', and JieLi's tools load no catalogues; offline, unprivileged compile-only container"
-
-[[IgnoredVulns]]
-id = "CGA-xmhc-x696-2775"
-ignoreUntil = 2027-02-15
-reason = "glibc CVE-2026-146837 (catopen loads a message catalogue from a path in LANG): no fix in Wolfi yet (advisory of 2026-12-17); the container's environment is the build's own, never the sources', and JieLi's tools load no catalogues; offline, unprivileged compile-only container"
-
-[[IgnoredVulns]]
 id = "CGA-9wrr-gv3w-jqqj"
 ignoreUntil = 2027-02-15
 reason = "busybox CVE-2026-108119 (tar's deferred links can resolve outside the extraction directory): no fix in Wolfi yet (advisory of 2026-12-09); the builds use only sh, sleep, touch, date and stat, never busybox tar; offline, unprivileged compile-only container"
